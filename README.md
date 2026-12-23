@@ -18,7 +18,7 @@
 - **Tests that read like Pike.** A test is a method whose name starts with `test_`. There is nothing to register.
 - **Failures you can act on.** Each one shows the expected and actual value, with the file and line.
 - **One test, many inputs.** Give a table of data and each row runs as its own test.
-- **Run just what you need.** Filter by tag or name, stop at the first failure, retry, shuffle or set a time limit.
+- **Run just what you need.** Filter by tag or name, stop at the first failure, retry or shuffle.
 - **Reports for CI.** JUnit XML and TAP output are built in.
 
 ## Install
@@ -84,6 +84,8 @@ Change `4` to `5` and you see what went wrong and where:
 | Errors | `assert_throws(error_type, fn)`, `assert_throws_fn(fn)`, `assert_throws_message(error_type, message, fn)`, `assert_no_throw(fn)` |
 | Always fail | `assert_fail(message)` |
 
+The `checker` for `assert_each` is a function that returns true for a good item.
+
 Locations are worked out from the call stack. To have them recorded exactly, put `#include <PUnit.pmod/macros.h>` at the top of the test file and add `-I modules` to the command.
 
 ## Organizing tests
@@ -141,7 +143,7 @@ pike -M modules run_tests.pike [options] <directories...>
 | `-e`, `--exclude-tag=TAG` | Skip tests with this tag; repeatable |
 | `-f`, `--filter=GLOB` | Run only tests whose name matches |
 | `-s`, `--stop-on-failure` | Stop at the first failure |
-| `--timeout=N` | Stop a test after N seconds |
+| `--timeout=N` | Give up when a test takes longer than N seconds; in 1.3.0 this aborts the whole run with an error |
 | `--retry=N` | Run a failed test up to N more times |
 | `--randomize`, `--seed=N` | Shuffle the order; use the seed to repeat it |
 | `--list`, `--list=verbose` | List the tests, with their tags |
