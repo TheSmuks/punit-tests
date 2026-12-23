@@ -1,348 +1,171 @@
-
-[![CI](https://github.com/TheSmuks/punit-tests/actions/workflows/ci.yml/badge.svg)](https://github.com/TheSmuks/punit-tests/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/tag/TheSmuks/punit-tests?label=release)](https://github.com/TheSmuks/punit-tests/releases/latest)
-[![License](https://img.shields.io/github/license/TheSmuks/punit-tests)](LICENSE)
-[![Pike](https://img.shields.io/badge/Pike-8.0-blue)](https://pike.lysator.liu.se/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+<div align="center">
 
 # PUnit
 
-JUnit-inspired testing framework for Pike. Provides structured test discovery, rich assertions, parameterized tests, tag-based filtering, and multiple output formats.
+**Unit tests for [Pike](https://pike.lysator.liu.se/)** — write test classes with clear assertions, run them with one command, report to any CI.
 
-## Requirements
+[![Release](https://img.shields.io/github/v/release/TheSmuks/punit-tests?label=release&color=0066b8)](https://github.com/TheSmuks/punit-tests/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/TheSmuks/punit-tests/blob/main/LICENSE)
 
-- Pike 8.0.1116 or later
+[Install](#install) · [Quick start](#quick-start) · [Assertions](#assertions) · [Organizing tests](#organizing-tests) · [Command line](#command-line) · [Contributing](./CONTRIBUTING.md)
 
-## Quick Start
+</div>
 
-Write a test file:
+---
 
-```pike
-import PUnit;
-inherit PUnit.TestCase;
+## What it gives you
 
-constant test_tags = ([
-  "test_addition": ({"math", "core"}),
-]);
+- **Tests that read like Pike.** A test is a method whose name starts with `test_`. There is nothing to register.
+- **Failures you can act on.** Each one shows the expected and actual value, with the file and line.
+- **One test, many inputs.** Give a table of data and each row runs as its own test.
+- **Run just what you need.** Filter by tag or name, stop at the first failure, retry or shuffle.
+- **Reports for CI.** JUnit XML and TAP output are built in.
 
-void test_addition() {
-  assert_equal(2, 1 + 1);
-}
+## Install
 
-void test_comparison() {
-  assert_gt(10, 5);
-  assert_lte(5, 5);
-}
-```
-
-Run it:
+You need Pike 8.0. Install PUnit with [pmp](https://github.com/TheSmuks/pmp) from your project folder, then fetch the test runner:
 
 ```bash
-pike -M . run_tests.pike tests/
+pmp init     # only if the project has no pike.json yet
+pmp install github.com/TheSmuks/punit-tests
+curl -LO https://raw.githubusercontent.com/TheSmuks/punit-tests/v1.3.0/run_tests.pike
 ```
 
-Output:
+## Quick start
 
-```
-..
-
-Results: 2 passed (0.0ms)
-```
-
-## Features
-
-### Assertions
-
-| Assertion | Description |
-|---|---|
-| `assert_equal(expected, actual)` | Structural equality (with diff for arrays/mappings) |
-| `assert_not_equal(expected, actual)` | Inequality |
-| `assert_same(expected, actual)` | Identity check (same object) |
-| `assert_not_same(expected, actual)` | Different identity |
-| `assert_true(val)` / `assert_false(val)` | Boolean check |
-| `assert_null(val)` / `assert_not_null(val)` | Zero check |
-| `assert_undefined(val)` | UNDEFINED check |
-| `assert_gt(a, b)` / `assert_lt(a, b)` | Ordered comparison |
-| `assert_gte(a, b)` / `assert_lte(a, b)` | Inclusive bounds |
-| `assert_contains(needle, haystack)` | Membership (array, mapping, string) |
-| `assert_match(pattern, str)` | Regexp match |
-| `assert_approx_equal(a, b, tolerance)` | Floating-point comparison |
-| `assert_type(type_name, val)` | Runtime type check |
-| `assert_throws(error_type, fn)` | Exception expected |
-| `assert_throws_fn(fn)` | Any exception expected |
-| `assert_no_throw(fn)` | No exception expected |
-| `assert_fail(msg)` | Unconditional failure |
-
-### Exact Source Locations
-
-By default, assertion failures report locations inferred from the backtrace. For exact `file:line` reporting, include the macro header:
+Save this as `tests/MathTests.pike`:
 
 ```pike
-#include <PUnit.pmod/macros.h>
 import PUnit;
 inherit PUnit.TestCase;
 
-void test_example() {
-  assert_equal(2, 1 + 1);  // failure shows this exact line
+void test_addition() {
+  assert_equal(4, 2 + 2);
+}
+
+void test_bad_input_throws() {
+  assert_throws_fn(lambda() { error("bad input\n"); });
 }
 ```
 
-The header redefines all assertion functions as preprocessor macros that inject `__FILE__` and `__LINE__`.
+Run every test in the `tests` folder:
 
-### Parameterized Tests
+```bash
+pike -M modules run_tests.pike -v tests/
+```
 
-Define `test_data` as a mapping from method names to arrays of row data. Each row is passed as a mapping argument:
+```text
+[ MathTests ] (2 tests)
+  ✓ MathTests::test_addition (0.0ms)
+  ✓ MathTests::test_bad_input_throws (0.0ms)
+
+Results: 2 passed (0.1ms)
+```
+
+Change `4` to `5` and you see what went wrong and where:
+
+```text
+  ✗ MathTests::test_addition (0.0ms)
+     Expected 5 but got 4
+       at tests/MathTests.pike:5
+```
+
+## Assertions
+
+| To check | Use |
+|---|---|
+| Equality | `assert_equal(expected, actual)`, `assert_not_equal(expected, actual)` |
+| The same object | `assert_same(expected, actual)`, `assert_not_same(expected, actual)` |
+| True, false, zero, undefined | `assert_true(v)`, `assert_false(v)`, `assert_null(v)`, `assert_not_null(v)`, `assert_undefined(v)` |
+| Order | `assert_gt(a, b)`, `assert_gte(a, b)`, `assert_lt(a, b)`, `assert_lte(a, b)` |
+| Floating-point numbers | `assert_approx_equal(expected, actual, tolerance)` |
+| Contents | `assert_contains(needle, haystack)`, `assert_contains_only(expected, actual)`, `assert_has_size(collection, size)`, `assert_each(items, checker)` |
+| Text and types | `assert_match(pattern, text)`, `assert_type(type, v)` |
+| Errors | `assert_throws(error_type, fn)`, `assert_throws_fn(fn)`, `assert_throws_message(error_type, message, fn)`, `assert_no_throw(fn)` |
+| Always fail | `assert_fail(message)` |
+
+The `checker` for `assert_each` is a function that returns true for a good item.
+
+Locations are worked out from the call stack. To have them recorded exactly, put `#include <PUnit.pmod/macros.h>` at the top of the test file and add `-I modules` to the command.
+
+## Organizing tests
+
+### One test, many inputs
+
+Name the test in `test_data` and it runs once per row, as `test_upper[0]` and `test_upper[1]`:
 
 ```pike
 constant test_data = ([
-  "test_add": ({
-    ([ "a": 1, "b": 1, "expected": 2 ]),
-    ([ "a": -1, "b": 1, "expected": 0 ]),
-    ([ "a": 100, "b": 200, "expected": 300 ]),
+  "test_upper": ({
+    ([ "in": "pike", "out": "PIKE" ]),
+    ([ "in": "Lsp",  "out": "LSP" ]),
   }),
 ]);
 
-void test_add(mapping p) {
-  assert_equal(p->expected, p->a + p->b);
+void test_upper(mapping row) {
+  assert_equal(row->out, upper_case(row->in));
 }
 ```
 
-The runner expands these into individual tests named `test_add[0]`, `test_add[1]`, `test_add[2]`. Each row runs independently and reports its own pass/fail status.
-
-### Tag Filtering
-
-Assign tags via the `test_tags` constant:
+### Tags and skipping
 
 ```pike
-constant test_tags = ([
-  "test_addition": ({"math", "core"}),
-  "test_slow_operation": ({"slow"}),
-]);
-```
-
-Or use inline tags directly in method names with double-underscore suffixes:
-
-```pike
-void test_add__math__fast() {
-  // Automatically tagged with "math" and "fast"
-  assert_true(1);
-}
-```
-
-Inline tags are merged with any explicit `test_tags` entries for the base method name.
-
-Run filtered subsets:
-
-```bash
-# Only tests tagged "math"
-pike -M . run_tests.pike --tag=math tests/
-
-# Exclude "slow" tests
-pike -M . run_tests.pike --exclude-tag=slow tests/
-
-# Combine: run "core" tests but not "slow" ones
-pike -M . run_tests.pike -t core -e slow tests/
-```
-
-### Skipping Tests
-
-```pike
+constant test_tags = ([ "test_slow": ({ "slow" }) ]);
 constant skip_tests = (< "test_not_ready" >);
-
-void test_not_ready() {
-  assert_fail("This should not run");
-}
 ```
 
-Skipped tests are reported separately and do not count as failures.
-
-### Test Fixtures
-
-Override lifecycle hooks in your test class. All four are optional:
-
-| Hook | Scope | When it runs |
-|---|---|---|
-| `setup_class()` | Once per class | Before any test method in the class |
-| `teardown_class()` | Once per class | After all test methods in the class |
-| `setup()` | Per test | Before each test method |
-| `teardown()` | Per test | After each test method (even on failure) |
-
-```pike
-inherit PUnit.TestCase;
-
-protected object db;
-
-void setup_class() {
-  // Expensive one-time setup: open database connection
-  db = Database.Connection("test://localhost");
-}
-
-void teardown_class() {
-  // One-time cleanup
-  db->close();
-  db = 0;
-}
-
-void setup() {
-  // Per-test setup: reset state before each test
-  db->execute("BEGIN");
-}
-
-void teardown() {
-  // Per-test cleanup: runs even if setup or the test threw
-  db->execute("ROLLBACK");
-}
-```
-
-`setup_class()` and `teardown_class()` run once for the entire class. `setup()` and `teardown()` run around each individual test method.
-
-### Listing and Validation
-
-List test names without running them:
+A name can carry its tags too: `test_quick__math` is tagged `math`. Then choose what to run:
 
 ```bash
-# Names only
-pike -M . run_tests.pike --list tests/
-
-# Names with tags
-pike -M . run_tests.pike --list=verbose tests/
+pike -M modules run_tests.pike --exclude-tag=slow tests/
+pike -M modules run_tests.pike --tag=math tests/
 ```
 
-Validate configuration correctness (catch typos in `test_tags`, `skip_tests`, or `test_data` keys):
+### Setup and cleanup
 
-```bash
-pike -M . run_tests.pike --strict tests/
+| Method | Runs |
+|---|---|
+| `setup_class()` | Once, before the first test in the class |
+| `setup()` | Before each test |
+| `teardown()` | After each test, even when it fails |
+| `teardown_class()` | Once, after the last test in the class |
+
+## Command line
+
+```text
+pike -M modules run_tests.pike [options] <directories...>
 ```
 
-Without `--strict`, mismatches produce warnings. With `--strict`, they become errors that cause a non-zero exit code.
+| Option | What it does |
+|---|---|
+| `-v`, `--verbose` | Show each test by name |
+| `-t`, `--tag=TAG` | Run only tests with this tag; repeatable |
+| `-e`, `--exclude-tag=TAG` | Skip tests with this tag; repeatable |
+| `-f`, `--filter=GLOB` | Run only tests whose name matches |
+| `-s`, `--stop-on-failure` | Stop at the first failure |
+| `--timeout=N` | Give up when a test takes longer than N seconds; in 1.3.0 this aborts the whole run with an error |
+| `--retry=N` | Run a failed test up to N more times |
+| `--randomize`, `--seed=N` | Shuffle the order; use the seed to repeat it |
+| `--list`, `--list=verbose` | List the tests, with their tags |
+| `--strict` | Treat mistakes in `test_tags`, `skip_tests` and `test_data` as errors |
+| `--junit=FILE` | Write a JUnit XML report |
+| `--tap` | Print TAP version 13 |
+| `--no-color` | Print without colors |
+| `--version`, `-h`, `--help` | Show the version or the help text |
 
-## Reporters
+The runner exits with 1 when a test fails and 0 when all pass. In CI, also check that it ran tests: if it finds no test class at all, for example because the only test file does not compile, it prints `No test classes found.` and exits with 0.
 
-### Dot (default)
+## Part of the Pike tooling family
 
-```
-....S..F.
+| Project | What it does |
+|---|---|
+| [Pike Language Server](https://github.com/TheSmuks/pike-language-server) | Editor support for Pike in VS Code, Neovim, Helix and other LSP clients |
+| [pike-fmt](https://github.com/TheSmuks/pike-fmt) | Code formatter for the command line and CI |
+| [tree-sitter-pike](https://github.com/TheSmuks/tree-sitter-pike) | Fast, error-tolerant Pike parser |
+| [pmp](https://github.com/TheSmuks/pmp) | Package manager for Pike modules |
+| [PUnit](https://github.com/TheSmuks/punit-tests) | Unit-test framework |
+| [pike-introspect](https://github.com/TheSmuks/pike-introspect) | Look up modules, classes and functions at runtime |
 
-Results: 8 passed, 1 failed, 1 skipped (12.3ms)
-```
+## Links
 
-### Verbose
-
-```bash
-pike -M . run_tests.pike -v tests/
-```
-
-```
-[ ExampleTests ] (5 tests)
-  OK ExampleTests::test_addition (0.1ms)
-  OK ExampleTests::test_subtraction (0.0ms)
-  SKIP ExampleTests::test_slow (skipped)
-  FAIL ExampleTests::test_broken (0.0ms)
-    Expected: 42
-    Actual:   0
-    at tests/ExampleTests.pike:15
-Results: 3 passed, 1 failed, 1 skipped (0.1ms)
-```
-
-### TAP v13
-
-```bash
-pike -M . run_tests.pike --tap tests/
-```
-
-```
-TAP version 13
-ok 1 - ExampleTests::test_addition
-ok 2 - ExampleTests::test_subtraction
-ok 3 - ExampleTests::test_slow # SKIP skipped
-not ok 4 - ExampleTests::test_broken
-  ---
-  message: "Expected 42, got 0"
-  severity: fail
-  location: "tests/ExampleTests.pike:15"
-  ...
-1..4
-```
-
-### JUnit XML
-
-```bash
-pike -M . run_tests.pike --junit=report.xml tests/
-```
-
-Writes a JUnit-compatible XML report suitable for CI systems.
-
-### Test Timeout
-
-Set a per-test timeout to prevent hanging tests from blocking CI:
-
-```bash
-pike -M . run_tests.pike --timeout=10 tests/
-```
-
-Each test method gets N seconds to complete. Timed-out tests are reported as errors with the message "Test timed out after Ns". Without `--timeout`, tests run without a time limit.
-
-### Randomized Test Order
-
-Run tests in random order to detect hidden inter-test dependencies:
-
-```bash
-# Random order (auto-generated seed printed to stderr)
-pike -M . run_tests.pike --randomize tests/
-
-# Reproducible random order
-pike -M . run_tests.pike --randomize --seed=42 tests/
-```
-
-The seed is printed to stderr so you can reproduce failures. Without `--seed`, a seed is generated from the current time.
-
-## CLI Reference
-
-```
-pike -M . run_tests.pike [options] <directories...>
-
-Options:
-  -v, --verbose          Show each test name with status
-  -t, --tag=TAG          Run only tests with this tag (repeatable)
-  -e, --exclude-tag=TAG  Skip tests with this tag (repeatable)
-  -f, --filter=GLOB      Run only test methods matching glob
-  -s, --stop-on-failure  Stop after first failure
-  --list                 List test names without running
-  --list=verbose         List test names with tags
-  --strict               Treat validation warnings as errors
-  --no-color             Disable ANSI colors
-  --timeout=N            Per-test timeout in seconds
-  --randomize            Run tests in random order
-  --seed=N               Random seed for --randomize (reproducible)
-  --junit=FILE           Write JUnit XML report to FILE
-  --tap                  Output TAP v13 to stdout
-  -h, --help             Show this help
-
-Exit code: 0 if all pass, 1 if any failure.
-```
-
-## Project Structure
-
-```
-PUnit.pmod/
-  Assertions.pmod      Assertion functions
-  Colors.pmod          ANSI color helpers
-  DotReporter.pike     Dot-matrix output
-  Error.pmod           Error formatting and location extraction
-  JUnitReporter.pike   JUnit XML output
-  macros.h             Preprocessor macros for exact locations
-  module.pmod          Module entry point (re-exports Assertions)
-  Reporter.pike        Base reporter interface
-  TAPReporter.pike     TAP v13 output
-  TestCase.pike        Base test class with setup/teardown
-  TestResult.pike      Per-test result container
-  TestRunner.pike      CLI harness, file discovery, compilation
-  TestSuite.pike       Suite runner, parameterization, tag filtering
-  VerboseReporter.pike Human-readable verbose output
-run_tests.pike         CLI entry point
-tests/                 Example tests
-```
-
-## License
-
-MIT
+[Changelog](./CHANGELOG.md) · [Architecture](./ARCHITECTURE.md) · [Contributing](./CONTRIBUTING.md) · [Report an issue](https://github.com/TheSmuks/punit-tests/issues) · [MIT License](./LICENSE)

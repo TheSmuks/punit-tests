@@ -9,7 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     if: "!contains(github.event.pull_request.labels.*.name, 'skip-changelog')"
     steps:
+      # The diff below is against the base branch, which a shallow checkout lacks.
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Check for changelog entry
         run: |
