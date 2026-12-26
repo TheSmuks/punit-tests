@@ -28,7 +28,7 @@ You need Pike 8.0. Install PUnit with [pmp](https://github.com/TheSmuks/pmp) fro
 ```bash
 pmp init     # only if the project has no pike.json yet
 pmp install github.com/TheSmuks/punit-tests
-curl -LO https://raw.githubusercontent.com/TheSmuks/punit-tests/v1.3.0/run_tests.pike
+curl -LO https://raw.githubusercontent.com/TheSmuks/punit-tests/v1.3.1/run_tests.pike
 ```
 
 ## Quick start
