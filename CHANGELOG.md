@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-26
+
 ### Changed
 - The README shows how to install PUnit with pmp, and lists every assertion and command-line option.
 
